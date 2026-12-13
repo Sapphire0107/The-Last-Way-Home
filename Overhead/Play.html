@@ -1,0 +1,176 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>雾中归人 · 档案 01</title>
+<style>*{margin:0}body{height:100dvh;display:grid;place-items:center;background:#04080a}canvas{width:min(100vw,177.777vh);cursor:crosshair}</style>
+<canvas width="1920" height="1080"></canvas><script src="Layout.js"></script><script>
+const screenCtx=document.querySelector("canvas").getContext("2d")
+screenCtx.scale(2,2)
+let g=screenCtx,tm=0,x,y,stage,t,light,charge,cx,cy,bx,face,dx,dy,bob,keys={},hit={},audio,next=0
+function reset(){x=202;y=274;stage=t=charge=bob=dy=0;light=false;cx=1100;cy=295;bx=1600;face=dx=1}
+reset()
+function beep(freq,dur,vol=.06){
+ if(!audio)return
+ let osc=audio.createOscillator(),gain=audio.createGain(),a=audio.currentTime
+ osc.frequency.value=freq;gain.gain.value=vol;gain.gain.exponentialRampToValueAtTime(.0001,a+dur);osc.connect(gain).connect(audio.destination);osc.start();osc.stop(a+dur)
+}
+onkeydown=e=>{
+ if(!audio){
+ audio=new AudioContext()
+ let n=audio.sampleRate*3,b=audio.createBuffer(1,n,audio.sampleRate),ar=b.getChannelData(0),v=0
+ for(let i=0;i<n;i++){v=.89*v+.011*(Math.random()-.5);ar[i]=v}
+ let src=audio.createBufferSource();src.buffer=b;src.loop=true;src.connect(audio.destination);src.start()
+ }
+ if(!keys[e.code])hit[e.code]=1;keys[e.code]=1
+}
+onkeyup=e=>keys[e.code]=0;onblur=()=>keys=hit={}
+function go(n){stage=n;t=0;beep(n===2?43:178,.55)}
+function free(a,b){
+ return a>36&&a<(stage<2?684:stage<7?1406:2120)&&b>23&&b<542&&!walls.some(([l,r,w,d])=>a>l-16&&a<l+w+16&&b>r-13&&b<r+d+13)
+}
+function step(dt){
+ if(hit.KeyR)reset()
+ if(hit.KeyF){light=!light;beep(310,.1)}
+ let e=hit.KeyE;hit={};tm+=dt;t+=dt
+ let a=(keys.KeyD||0)-(keys.KeyA||0),b=(keys.KeyS||0)-(keys.KeyW||0),m=Math.hypot(a,b)
+ bob=0
+ if(m&&[0,2,3,4,7].includes(stage)){
+ dx=a/m;dy=b/m;if(a)face=a
+ if(free(x+dx*152*dt,y))x+=dx*152*dt
+ if(free(x,y+dy*152*dt))y+=dy*152*dt
+ bob=Math.sin(tm*12)
+ if(tm%.28<dt)beep(66,.15,.09)
+ }
+ switch(stage){
+ case 0:
+ if(audio&&tm>next){next=tm+2.8;for(let i=0;i<6;i++)setTimeout(()=>{if(!stage){beep(763,.21);beep(973,.2)}},120*i)}
+ if(Math.hypot(x-370,y-151)<106){if(e)go(1);return "E    接听电话"}
+ return "W A S D    移动     ·     找到响铃的电话"
+ case 1:if(t>5.4){go(2);light=false}return t<2.6?"周警官，好久不见。":"你还记得白鸦案吗？"
+ case 2:if(light&&x>753)go(3);return light?"穿过右下方的门，进入档案室   ↘":"F    打开手电筒"
+ case 3:{
+ let d=Math.max(.01,Math.hypot(cx-x,cy-y)),focus=light&&keys.Space&&d<420
+ if(focus){dx=(cx-x)/d;dy=(cy-y)/d;face=Math.sign(dx)||1}
+ let k=(focus?14:63)*dt/d;cx+=(x-cx)*k;cy+=(y-cy)*k
+ charge=Math.max(0,charge+dt*(focus?1:-.4))
+ if(d<33)go(9);else if(charge>=2)go(4)
+ return light?"按住  SPACE  聚光驱散无面警员     "+Math.min(100,Math.floor(charge*50))+"%":"F    打开手电筒"}
+ case 9:if(t>2){x=775;y=375;cx=1100;cy=295;light=true;charge=0;go(3)}return "周警官，你不能走。"
+ case 4:if(Math.hypot(x-1228,y-138)<86){if(e)go(5);return "E    拾起照片"}return "右侧窗下，有东西在反光   ↗"
+ case 5:if(e)go(6);return "周小宇，九岁。      E    翻面"
+ case 6:if(e)go(7);return "E    收起照片"
+ case 7:if(x>1400)bx=Math.min(2075,bx+155*dt);if(x>1960&&y<265)go(8);return "小宇？      跟上黄雨衣男孩   →"
+ default:return "R    再次进入警局"
+ }
+}
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function poly(c,...p){g.fillStyle=c;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function glow(x,y,r,c,k=1){
+ g.save();g.translate(x,y);g.scale(1,k);let l=g.createRadialGradient(0,0,0,0,0,r);l.addColorStop(0,c);l.addColorStop(1,c.slice(0,7)+"00");rect(-r,-r,r*2,r*2,l);g.restore()
+}
+function txt(str,x,y,size,c="#e8e0c9",align="center"){g.fillStyle=c;g.textAlign=align;g.font=size+"px Microsoft YaHei, sans-serif";g.fillText(str,x,y)}
+function X(x,y){return x+.15*(y-270)}
+function Y(y,z=0){return 130+.655*y-.69*z}
+function cube([x,y,z,w,d,h,c]){
+ let a=X(x,y),u=Y(y,z+h),b=X(x,y+d),v=Y(y+d,z+h),r=h*.69,C="#"+c
+ rect(b,v,w,r,C);rect(b,v,w,r,"#04131b5a")
+ for(let color of [C,"#03121ccb"])poly(color,a,u,b,v,b,v+r,a,u+r)
+ poly(C,a,u,a+w,u,b+w,v,b,v)
+ if(h>=5)rect(b,v,w,1,"#ffffd52c")
+}
+let back=document.createElement("canvas");back.width=4640;back.height=1080;g=back.getContext("2d");g.scale(2,2);g.translate(80,0)
+let sets=scene.filter(a=>a[7]=="set")
+for(let a of sets.filter(a=>a[2]<=1))cube(a)
+for(let [a,b,w,d] of walls){
+ glow(X(a+w/2,b+d),Y(b+d),w*.8+16,"#02080bef",.46)
+ poly("#04101988",X(a,b),Y(b),X(a+w,b),Y(b),X(a+w+42,b+d+57),Y(b+d+57),X(a+42,b+d+57),Y(b+d+57))
+}
+for(let a of sets.filter(a=>a[2]>1||a[2]==0&&a[5]>1))cube(a)
+for(let i=0;i<3;i++){
+ let o=i*720
+ for(let a of [o+76,o+470]){
+ let l=X(a,20)
+ for(let j=0;j<105;j++)rect(l+6+rnd()*144,14+rnd()*62,.6,4+rnd()*22,"#dfffff44")
+ for(let k=0;k<4;k++){
+ let p=a+k*39
+ poly("#b5f6ef14",X(p,50),Y(50),X(p+34,50),Y(50),X(p+125,400),Y(400),X(p+90,400),Y(400))
+ }
+ glow(l+78,57,196,"#8ce0e950")
+ }
+ for(let j=0;j<520;j++){
+ let a=o+rnd()*720,b=rnd()*545
+ rect(X(a,b),Y(b),1+rnd()*13,.7,j%3?"#09161a52":"#fff6ce28")
+ }
+}
+for(let [a,b] of [[330,115],[1090,340],[1740,305]]){
+ let l=X(a+86,b+28),p=Y(b+28,68)
+ rect(l-2,p-31,4,32,"#191711");rect(l-9,p-3,18,5,"#252120")
+ poly("#c58a47",l-8,p-38,l+8,p-38,l+17,p-23,l-17,p-23)
+ rect(l-16,p-23,32,3,"#ffdeb1");glow(l,p-14,124,"#ff9a448a")
+}
+g=screenCtx
+function person(a,b,id,f,move){
+ let l=X(a,b),p=Y(b)
+ glow(l+6,p,45,"#010408fa",.27)
+ g.save();g.translate(l,p);let child=id===2,police=id===1,scale=child?.68:1
+ g.scale(scale*f,scale)
+ let coat=child?"#dfa028":police?"#24363e":"#845238",edge=child?"#ffdc68":police?"#68818a":"#dc9d62",dark=child?"#89531b":police?"#111c25":"#402d27"
+ for(let n of [-1,1]){let h=n*(8+move*6);poly("#0b1419",n*11,-36,n*3,-36,h-4,0,h+6,0,h+4,-9);rect(h-4,-4,14,5,"#040a0e")}
+ g.translate(0,-Math.abs(move)*2)
+ poly(dark,-18,-55,0,-68,16,-56,20,-20,-5,-17,-23,-21)
+ poly(coat,-10,-61,8,-63,16,-56,13,-44,20,-21,-5,-19,-3,-41)
+ poly(edge,-18,-55,-10,-62,7,-63,-8,-56,-18,-48)
+ poly("#171c1e",-9,-60,6,-52,12,-63,4,-70)
+ poly(police?"#c6c8b9":"#c49172",-10,-81,8,-82,13,-70,10,-60,3,-58,-11,-67)
+ poly("#574842",-12,-80,5,-84,0,-66,-11,-68)
+ poly(child?edge:"#999389",-13,-79,-5,-87,9,-85,14,-78,0,-76,-8,-66,-12,-70)
+ if(child){poly(coat,-17,-66,-14,-81,-2,-85,7,-84,0,-76,1,-63,-9,-58)}
+ else if(police){rect(-14,-84,28,9,"#111923");rect(-2,-76,21,4,"#090f13");rect(4,-81,4,4,"#cca650")}
+ else rect(3,-73,10,3,"#181b1d")
+ poly(dark,-17,-52,-6,-54,-4,-40,12,-40,14,-31,-11,-31,-17,-35)
+ if(!child&&!police){rect(12,-40,20,8,"#101c22");rect(29,-41,4,10,"#ffdda4");rect(11,-39,7,7,"#bc926a")}
+ g.restore()
+}
+let noise=document.createElement("canvas");noise.width=960;noise.height=540
+let ng=noise.getContext("2d"),im=ng.createImageData(960,540)
+for(let i=0;i<im.data.length;i+=4){im.data[i]=im.data[i+1]=im.data[i+2]=rnd()*255;im.data[i+3]=18}
+ng.putImageData(im,0,0)
+let last=0
+function frame(now){
+ let msg=step(Math.min(.05,(now-last)/1000));last=now
+ let cam=Math.max(-44,Math.min(1246,x-410))
+ rect(0,0,960,540,"#060e12")
+ g.save();g.translate(-cam,0);g.drawImage(back,-80,0,2320,540)
+ if(stage<5||stage===9)for(let a of scene)if(a[7]==="photo")cube(a)
+ if(stage===3||stage===9)person(cx,cy,1,-1,Math.sin(tm*8))
+ rect(cam,0,960,540,stage<2?"#01131b32":"#010818a8")
+ for(let i=0;i<3;i++)for(let a of [i*720+76,i*720+470]){
+ glow(a+62,95,240,"#57b6d026")
+ for(let j=1;j<46;j++)rect(X(a+8+j*19%147,20),17+(j*17+tm*95)%62,.8,6,"#eeffff55")
+ }
+ if(stage===0){let l=X(370,154),p=Y(154,82);glow(l,p,30+8*Math.sin(tm*6),"#ff5725da");rect(l-3,p-2,6,4,"#ffdfb4")}
+ if(stage===4)glow(X(1228,138),Y(138),44+8*Math.sin(tm*5),"#fff4c4c9")
+ if(stage===7){glow(X(bx,208),Y(208)-30,92,"#ffcb5154");person(bx,208,2,1,0)}
+ if(stage===2||stage===7){let a=stage===2?720:1440,b=stage===2?393:168;glow(X(a,b),Y(b),91,"#a5e9de69")}
+ if(light){
+ g.save();g.translate(X(x,y),Y(y)-35);g.scale(1,.72);g.rotate(Math.atan2(dy,dx))
+ g.globalCompositeOperation="screen";g.beginPath();g.moveTo(10,0);g.lineTo(454,-131);g.lineTo(454,131);g.clip()
+ glow(104,0,keys.Space?398:269,keys.Space?"#ffebbeda":"#ffe0a499");g.restore()
+ }
+ glow(X(x,y),Y(y)-30,105,"#f7bd7c21");person(x,y,0,face,bob)
+ for(let j=0;j<135;j++)rect((j*387+tm*8)%2200,116+(j*93)%366+Math.sin(tm+j)*5,1.5,1,"#e6f4eb69")
+ g.restore()
+ let v=g.createRadialGradient(480,276,122,480,276,550);v.addColorStop(0,"#010b1200");v.addColorStop(1,"#000609cf");rect(0,0,960,540,v);g.drawImage(noise,0,0)
+ if(stage===5||stage===6){
+ rect(0,0,960,540,"#03090cda");g.save();g.translate(480,254);g.rotate(-.06);rect(-176,-120,352,240,"#ded1b6")
+ if(stage===5){rect(-162,-106,324,188,"#658586");glow(88,-48,90,"#ffc469");g.save();g.translate(-23,55);g.scale(1.6,1.6);person(40.5,0,0,-1,0);person(82,0,2,-1,0);g.restore();txt("2004    /    06    /    01",0,106,12,"#4d453c")}
+ else txt("爸爸，今天你会回来陪我吗？",0,5,20,"#40342e")
+ g.restore()
+ }
+ if(stage===8){rect(0,0,960,540,"#050b0e");txt("雾  中  归  人",480,259,34);txt("第 一 章   ·   完",480,305,14)}
+ rect(0,0,960,36,"#060d10");rect(0,499,960,41,"#060d10")
+ txt("雾 中 归 人     /     01     废 弃 警 局",24,23,13,"#d8d8c7","left")
+ txt((x<720?"接 待 大 厅":x<1440?"档 案 室":"东 侧 走 廊")+"       ·       R   重置",938,23,12,"#b5c7c5","right")
+ txt(msg,480,525,15)
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
+

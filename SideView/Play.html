@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>雾中归人 · 01 废弃警局</title>
+<style>*{margin:0}body{background:#05090b;display:grid;place-content:center;height:100dvh;overflow:hidden}canvas{width:min(100vw,177.777vh);image-rendering:pixelated}</style>
+<canvas width="1280" height="720"></canvas><script src="Scene.js"></script><script>
+const ctx=document.querySelector("canvas").getContext("2d");ctx.scale(2,2)
+let x,face,s,t,cop,charge,light,boy,clock=0,last=0,keys={},hit={},audio,ring=0
+function reset(){x=118;face=1;s=t=charge=0;cop=865;light=false;boy=1650}
+reset()
+function tone(h,d,v=.05){
+ if(!audio)return
+ let o=audio.createOscillator(),g=audio.createGain(),a=audio.currentTime
+ o.frequency.value=h;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,a+d);o.connect(g).connect(audio.destination);o.start();o.stop(a+d)
+}
+onkeydown=e=>{if(!audio){audio=new AudioContext();tone(55,6)}if(!keys[e.code])hit[e.code]=1;keys[e.code]=1}
+onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};hit={}}
+function go(n){s=n;t=0;tone(n===2?40:185,.35)}
+function update(dt){
+ clock+=dt;t+=dt
+ if(hit.KeyR)reset()
+ if(hit.KeyF)light=!light
+ let dir=(keys.KeyD||0)-(keys.KeyA||0)
+ if([0,2,3,4,7].includes(s)&&dir){
+ face=dir;x=Math.max(75,Math.min(({0:401,2:690,3:cop-20,4:1430,7:2000})[s],x+dir*dt*125))
+ if(clock%.4<dt)tone(72,.16,.09)
+ }
+ let e=hit.KeyE;hit={}
+ if(!s){
+ if(clock>ring&&audio){ring=clock+2.8;for(let i=0;i<6;i++)setTimeout(()=>{if(!s){tone(785,.25);tone(977,.18)}},i*125)}
+ if(Math.abs(x-355)<60){if(e)go(1);return "[ E ]    接听电话"}
+ return "A  /  D    移动       ·       电话在响   →"
+ }
+ if(s===1){if(t>6){light=false;go(2)}return t<3?"周警官，好久不见。":"你还记得白鸦案吗？"}
+ if(s===2){if(light&&x>560)go(3);return light?"档案室里有脚步声   →":"[ F ]    打开手电筒"}
+ if(s===3){
+ let ok=light&&face===1&&keys.Space&&cop-x<310
+ cop-=dt*(ok?18:62);charge=Math.max(0,charge+dt*(ok?1:-.4))
+ if(charge>=2)go(4);else if(cop-x<37)go(9)
+ return !light?"[ F ]    打开手电筒":"面向右侧    ·    按住空格聚光     "+Math.floor(charge*50)+"%"
+ }
+ if(s===9){if(t>2){cop=865;x=565;face=1;light=true;charge=0;go(3)}return "周警官，你不能走。"}
+ if(s===4){if(Math.abs(x-1370)<65){if(e)go(5);return "[ E ]    拾起照片"}return "地上有什么东西在反光   →"}
+ if(s===5||s===6){if(e)go(s+1);return s===5?"周小宇，九岁。     [ E ]    翻面":"[ E ]    收起照片"}
+ if(s===7){if(x>1470)boy=Math.min(2050,boy+dt*152);if(x>1900)go(8);return "小宇？      ·      跟上黄雨衣男孩   →"}
+ return "[ R ]    重新开始"
+}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function glow(x,y,r,c){
+ let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,"transparent");rect(x-r,y-r,2*r,2*r,g)
+}
+function text(str,x,y,size=11,c="#ece9d8",align="center"){
+ ctx.textAlign=align;ctx.fillStyle=c;ctx.font=size+"px Microsoft YaHei, sans-serif";ctx.fillText(str,x,y)
+}
+let groups={}
+for(let a of boxes)(groups[a[0]]??=[]).push(a)
+function draw(id,px=0,py=0,f=1){
+ ctx.save();ctx.translate(Math.round(px),Math.round(py));ctx.scale(f,1)
+ for(let [,a,b,w,h,c] of groups[id])rect(Math.floor(a),Math.floor(b),Math.ceil(w),Math.ceil(h),"#"+c)
+ ctx.restore()
+}
+function frame(now){
+ let msg=update(Math.min(.05,(now-last)/1000));last=now
+ let cam=Math.round(Math.min(1520,Math.max(0,x-235)))
+ rect(0,0,640,360,"#060b10")
+ ctx.save();ctx.translate(-cam,0)
+ draw("station")
+ for(let i=0;i<360;i++){
+ let a=(i*263.71)%2200,b=(i*77+clock*170)%110+43
+ if((a+100)%280>45&&(a+100)%280<221&&![2,5,7].includes(Math.floor((a+100)/280)))rect(a,b,1,6,"#ccffff42")
+ }
+ if(s<5||s===9){draw("photo");glow(1370,275,25,"#fff5bb88")}
+ if(!s){draw("led");glow(355,208,19+6*Math.sin(clock*9),"#ff4d2e")}
+ if(s===3||s===9)draw("cop",cop,284,-1)
+ rect(cam,0,640,304,s<2?"#03172160":"#010714d5")
+ ctx.globalCompositeOperation="screen"
+ for(let a=28;a<2200;a+=280){
+ glow(a,36,164,s<2?"#afffef55":"#76acc822")
+ if(s<2){ctx.beginPath();ctx.moveTo(a-51,32);ctx.lineTo(a+51,32);ctx.lineTo(a+142,284);ctx.lineTo(a-142,284);ctx.fillStyle="#b9ffec0c";ctx.fill()}
+ }
+ if(light){
+ ctx.save();ctx.translate(x,231);ctx.scale(face,1);ctx.beginPath();ctx.moveTo(34,-4);ctx.lineTo(340,-96);ctx.lineTo(340,84);ctx.lineTo(34,4);ctx.clip()
+ glow(90,0,285,keys.Space?"#ffeaaddd":"#ffedbd88");ctx.restore()
+ }
+ ctx.restore()
+ ctx.save();ctx.translate(-cam,0)
+ if(s===7){glow(boy,247,55,"#ffcf4933");draw("boy",boy,284,-1)}
+ rect(x-22,281,50,5,"#04090edd")
+ draw("zhou",x,284-((keys.KeyA||keys.KeyD)?Math.abs(Math.sin(clock*12))*3:0),face)
+ ctx.restore()
+ for(let a=0;a<2800;a+=525){let p=a-cam*1.24;rect(p,0,22,305,"#050c10d9");rect(p+22,0,3,305,"#132026d9")}
+ for(let i=0;i<95;i++)rect((i*137+clock*7)%640,255+Math.sin(i+clock*.5)*42,2,1,"#d4f3f341")
+ let v=ctx.createRadialGradient(320,175,95,320,175,345);v.addColorStop(0,"transparent");v.addColorStop(1,"#010509df");rect(0,0,640,360,v)
+ if(s===5||s===6){
+ rect(0,0,640,360,"#02060ada");ctx.save();ctx.translate(320,166);ctx.rotate(-.055);rect(-125,-88,250,176,"#dfd0ae")
+ if(s===5){rect(-115,-78,230,137,"#7d998d");glow(67,-45,52,"#ffdfa4");draw("zhou",-28,55);draw("boy",31,55,-1);text("2004  /  06  /  01",0,78,10,"#433932")}
+ else text("爸爸，今天你会回来陪我吗？",0,4,14,"#37342d")
+ ctx.restore()
+ }
+ if(s===8){rect(0,0,640,360,"#04080b");text("爸 爸 ……",320,147,13);text("雾  中  归  人",320,197,26)}
+ rect(0,0,640,23,"#060b0e");rect(0,304,640,56,"#060b0e")
+ text("雾 中 归 人     /     01    废 弃 警 局",18,16,9,"#a8bcbc","left");text("R    重置",618,16,9,"#a8bcbc","right")
+ text(msg,320,334,12)
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
